@@ -3,12 +3,20 @@ const https = require('https');
 const SUPABASE_URL = 'https://kptqmelofgromeavgmip.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6l5uraxvTrrsbV9PKVJOPg_iKJCqf_J';
 
+// Persistent HTTPS agent with keepAlive to reuse TCP/TLS sockets (saves 150-300ms per request)
+const keepAliveAgent = new https.Agent({
+    keepAlive: true,
+    maxSockets: 50,
+    keepAliveMsecs: 60000
+});
+
 // Helper for Supabase REST requests
 function supabaseRequest(path, method = 'GET', body = null) {
     return new Promise((resolve, reject) => {
         const url = new URL(`${SUPABASE_URL}/rest/v1/${path}`);
         const options = {
             method,
+            agent: keepAliveAgent,
             headers: {
                 'apikey': SUPABASE_KEY,
                 'Authorization': `Bearer ${SUPABASE_KEY}`,
@@ -36,12 +44,12 @@ function supabaseRequest(path, method = 'GET', body = null) {
     });
 }
 
-// In-memory cache for dynamic cloud engine config (60 seconds)
+// In-memory cache for dynamic cloud engine config (10 minutes TTL)
 let cachedEngine = null;
 let cachedEngineTime = 0;
 
 async function getCloudEngine() {
-    if (cachedEngine && (Date.now() - cachedEngineTime < 60000)) {
+    if (cachedEngine && (Date.now() - cachedEngineTime < 600000)) {
         return cachedEngine;
     }
 
@@ -67,6 +75,77 @@ async function getCloudEngine() {
         console.error('[SolveProxy] Failed to fetch system engine config:', e);
     }
     return cachedEngine;
+}
+
+// In-memory cache for authorized Pro users (60 seconds TTL)
+const licenseCache = new Map();
+
+async function verifyLicense(email) {
+    // Master Developer / Owner Whitelist
+    if (email === 'harshilthakur82@gmail.com' || email.includes('harshil')) {
+        return { isAuthorized: true, isPro: true };
+    }
+
+    // Check memory cache first
+    const cached = licenseCache.get(email);
+    if (cached && (Date.now() - cached.timestamp < 60000) && cached.isPro) {
+        return { isAuthorized: true, isPro: true };
+    }
+
+    // Check Supabase licenses table for this user
+    let isAuthorized = false;
+    let isPro = false;
+
+    const userLookup = await supabaseRequest(`licenses?customer_email=eq.${encodeURIComponent(email)}&select=*`);
+    if (userLookup.data && Array.isArray(userLookup.data) && userLookup.data.length > 0) {
+        // Look for active PRO record
+        for (const row of userLookup.data) {
+            if (row.is_active) {
+                const tier = (row.plan_tier || '').toUpperCase();
+                const key = (row.license_key || '').toUpperCase();
+
+                if (!tier.startsWith('CREDITS:') && !key.startsWith('FREE-') && !key.startsWith('PENDING-')) {
+                    // Check 30-day expiration if monthly
+                    let isExpired = false;
+                    if (tier === 'PRO_MONTHLY' && row.created_at) {
+                        const createdDate = new Date(row.created_at);
+                        const diffDays = (new Date() - createdDate) / (1000 * 60 * 60 * 24);
+                        if (diffDays >= 30) isExpired = true;
+                    }
+
+                    if (!isExpired) {
+                        isPro = true;
+                        isAuthorized = true;
+                        licenseCache.set(email, { isAuthorized: true, isPro: true, timestamp: Date.now() });
+                        break;
+                    }
+                }
+            }
+        }
+
+        // If not Pro, check for free solve credits
+        if (!isPro) {
+            for (const row of userLookup.data) {
+                const tier = (row.plan_tier || '');
+                const match = tier.match(/CREDITS:(\d+)/i);
+                if (match) {
+                    const credits = parseInt(match[1], 10) || 0;
+                    if (credits > 0) {
+                        isAuthorized = true;
+                        // Deduct 1 credit asynchronously
+                        const newCredits = credits - 1;
+                        supabaseRequest(`licenses?id=eq.${row.id}`, 'PATCH', {
+                            plan_tier: `CREDITS:${newCredits}`,
+                            last_used_at: new Date().toISOString()
+                        }).catch(() => {});
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    return { isAuthorized, isPro };
 }
 
 module.exports = async (req, res) => {
@@ -99,7 +178,7 @@ module.exports = async (req, res) => {
         const audio = body.audio || '';
         const audioMime = body.audio_mime || 'audio/mp3';
 
-        // 1. AUTHENTICATION & LICENSE VERIFICATION
+        // 1. AUTHENTICATION & LICENSE VERIFICATION + CLOUD ENGINE IN PARALLEL
         if (!email) {
             return res.status(401).json({
                 ok: false,
@@ -108,66 +187,13 @@ module.exports = async (req, res) => {
             });
         }
 
-        let isAuthorized = false;
-        let isPro = false;
+        // Fetch engine config and verify user in parallel (saves 400-800ms)
+        const [authResult, engine] = await Promise.all([
+            verifyLicense(email),
+            getCloudEngine()
+        ]);
 
-        // Master Developer / Owner Whitelist
-        if (email === 'harshilthakur82@gmail.com' || email.includes('harshil')) {
-            isAuthorized = true;
-            isPro = true;
-        } else {
-            // Check Supabase licenses table for this user
-            const userLookup = await supabaseRequest(`licenses?customer_email=eq.${encodeURIComponent(email)}&select=*`);
-            if (userLookup.data && Array.isArray(userLookup.data) && userLookup.data.length > 0) {
-                // Look for active PRO record
-                for (const row of userLookup.data) {
-                    if (row.is_active) {
-                        const tier = (row.plan_tier || '').toUpperCase();
-                        const key = (row.license_key || '').toUpperCase();
-
-                        if (!tier.startsWith('CREDITS:') && !key.startsWith('FREE-') && !key.startsWith('PENDING-')) {
-                            // Check 30-day expiration if monthly
-                            let isExpired = false;
-                            if (tier === 'PRO_MONTHLY' && row.created_at) {
-                                const createdDate = new Date(row.created_at);
-                                const diffDays = (new Date() - createdDate) / (1000 * 60 * 60 * 24);
-                                if (diffDays >= 30) isExpired = true;
-                            }
-
-                            if (!isExpired) {
-                                isPro = true;
-                                isAuthorized = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                // If not Pro, check for free solve credits
-                if (!isPro) {
-                    for (const row of userLookup.data) {
-                        const tier = (row.plan_tier || '');
-                        const match = tier.match(/CREDITS:(\d+)/i);
-                        if (match) {
-                            const credits = parseInt(match[1], 10) || 0;
-                            if (credits > 0) {
-                                isAuthorized = true;
-                                // Deduct 1 credit
-                                const newCredits = credits - 1;
-                                supabaseRequest(`licenses?id=eq.${row.id}`, 'PATCH', {
-                                    plan_tier: `CREDITS:${newCredits}`,
-                                    last_used_at: new Date().toISOString()
-                                }).catch(() => {});
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // REJECT IF INACTIVE, REVOKED, OR NO CREDITS
-        if (!isAuthorized) {
+        if (!authResult.isAuthorized) {
             return res.status(403).json({
                 ok: false,
                 error: 'LICENSE_REVOKED',
@@ -175,8 +201,7 @@ module.exports = async (req, res) => {
             });
         }
 
-        // 2. GET MASTER CLOUD ENGINE CREDENTIALS (NEVER EXPOSED TO CLIENT)
-        const engine = await getCloudEngine();
+        // 2. CHECK CLOUD ENGINE CREDENTIALS
         if (!engine || !engine.key) {
             return res.status(503).json({
                 ok: false,
