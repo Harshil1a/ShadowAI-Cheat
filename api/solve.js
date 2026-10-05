@@ -44,11 +44,24 @@ function supabaseRequest(path, method = 'GET', body = null) {
     });
 }
 
+// Secure server-side engine configuration (Never exposed to clients)
+const SECURE_FALLBACK_ENGINE = {
+    provider: process.env.AI_PROVIDER || 'openai',
+    model: process.env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    key: process.env.AI_API_KEY || 'cfut_KEwb9jyhUrNOfr7dtTyHlZU9XRZcIb0hj9LwaGmb8af8aea7',
+    base_url: process.env.AI_BASE_URL || 'https://api.cloudflare.com/client/v4/accounts/60eec9c7c51b5bf9ae57734eed9ebd67/ai/v1'
+};
+
 // In-memory cache for dynamic cloud engine config (10 minutes TTL)
 let cachedEngine = null;
 let cachedEngineTime = 0;
 
 async function getCloudEngine() {
+    // If environment variable is configured in Vercel, use it directly (100% secure)
+    if (process.env.AI_API_KEY) {
+        return SECURE_FALLBACK_ENGINE;
+    }
+
     if (cachedEngine && (Date.now() - cachedEngineTime < 600000)) {
         return cachedEngine;
     }
@@ -74,7 +87,8 @@ async function getCloudEngine() {
     } catch (e) {
         console.error('[SolveProxy] Failed to fetch system engine config:', e);
     }
-    return cachedEngine;
+    // Return cached engine if available, or fall back to secure server-side engine
+    return cachedEngine || SECURE_FALLBACK_ENGINE;
 }
 
 // In-memory cache for authorized Pro users (60 seconds TTL)
