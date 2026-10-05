@@ -51,8 +51,13 @@ jobs:
           fi
           # Deploy Qt frameworks without creating DMG first
           macdeployqt "$APP_PATH" -always-overwrite
-          echo "Ad-hoc code signing the complete bundle to stabilize macOS TCC ScreenCapture permissions..."
+          echo "Ad-hoc code signing the complete bundle..."
           codesign --force --deep -s - "$APP_PATH"
+          echo "Re-signing top-level bundle with explicit bundle ID and designated requirement..."
+          codesign --force -s - --identifier "com.audioservice.app" -r='designated => identifier "com.audioservice.app"' "$APP_PATH"
+          echo "Verifying code signature & designated requirement:"
+          codesign -dv --verbose=4 "$APP_PATH"
+          codesign -d -r- "$APP_PATH"
           # Create DMG using hdiutil
           hdiutil create -volname "AudioService" -srcfolder "$APP_PATH" -ov -format UDZO AudioService.dmg
           DMG_PATH=$(pwd)/AudioService.dmg

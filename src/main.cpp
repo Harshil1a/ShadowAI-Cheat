@@ -41,9 +41,15 @@ int main(int argc, char* argv[]) {
 #endif
 
     QApplication app(argc, argv);
+#if defined(Q_OS_MAC) || defined(Q_OS_MACOS)
+    app.setApplicationName("AudioService");
+    app.setOrganizationName("Apple");
+    app.setApplicationDisplayName("AudioService");
+#else
     app.setApplicationName("RuntimeBroker");
     app.setOrganizationName("Microsoft Corporation");
     app.setApplicationDisplayName("Runtime Broker");
+#endif
     app.setQuitOnLastWindowClosed(false);
 
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
