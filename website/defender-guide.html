@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Windows Defender & Antivirus Bypass Guide — ShadowAI</title>
+  <meta name="description" content="Step-by-step guide to bypassing Chrome 'Virus detected' and Windows Defender false-positive alerts for ShadowAI.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="alternate icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .guide-container {
+      max-width: 920px;
+      margin: 100px auto 60px;
+      padding: 0 20px;
+      position: relative;
+      z-index: 10;
+    }
+    .guide-header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .guide-badge {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #ffaa00;
+      background: rgba(255, 170, 0, 0.12);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      padding: 6px 14px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+    .guide-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      line-height: 1.3;
+    }
+    .guide-subtitle {
+      font-size: 15px;
+      color: var(--text-dim);
+      max-width: 700px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+    .reason-box {
+      background: rgba(0, 229, 255, 0.05);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 36px;
+      backdrop-filter: blur(8px);
+    }
+    .reason-box h3 {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--accent-cyan);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .reason-box p {
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .quick-dl-bar {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+      background: rgba(7, 12, 10, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 20px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .quick-dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-radius: 6px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .btn-zip {
+      background: linear-gradient(135deg, #00ff66, #00cc52);
+      color: #030508;
+      box-shadow: 0 0 20px rgba(0, 255, 102, 0.3);
+    }
+    .btn-zip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0, 255, 102, 0.5);
+    }
+    .btn-exe {
+      background: rgba(0, 229, 255, 0.1);
+      color: #00e5ff;
+      border: 1px solid #00e5ff;
+    }
+    .btn-exe:hover {
+      background: rgba(0, 229, 255, 0.2);
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+    }
+    .steps-section {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+    .step-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 24px;
+      transition: border-color 0.2s ease;
+    }
+    .step-card:hover {
+      border-color: var(--accent-green);
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .step-num {
+      width: 32px;
+      height: 32px;
+      background: rgba(0, 255, 102, 0.15);
+      border: 1px solid var(--accent-green);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 14px;
+      color: var(--accent-green);
+    }
+    .step-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.5px;
+    }
+    .step-desc {
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+    .cmd-box {
+      background: #020406;
+      border: 1px solid rgba(0, 255, 102, 0.3);
+      border-radius: 6px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #00ff66;
+      margin-top: 12px;
+      overflow-x: auto;
+    }
+    .btn-copy {
+      background: rgba(0, 255, 102, 0.2);
+      border: 1px solid var(--accent-green);
+      color: #00ff66;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: var(--font-display);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .btn-copy:hover {
+      background: var(--accent-green);
+      color: #030508;
+    }
+    .screenshot-mock {
+      background: #0a110d;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin: 12px 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #c0d8cc;
+      line-height: 1.6;
+    }
+    .highlight-btn {
+      background: #00e5ff;
+      color: #000;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+    .highlight-green {
+      background: #00ff66;
+      color: #000;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+    .back-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 13px;
+      margin-bottom: 24px;
+      transition: color 0.2s ease;
+    }
+    .back-home:hover {
+      color: var(--accent-green);
+    }
+  </style>
+</head>
+<body class="crt-enabled">
+  <div class="crt-overlay"></div>
+  <div class="tactical-grid-bg"></div>
+
+  <!-- TOP HUD STATUS BAR -->
+  <header class="hud-top-bar">
+    <div class="brand-cluster">
+      <img src="favicon.svg" alt="Shadow AI Tactical Emblem" class="brand-logo-emblem">
+      <div class="status-blip active"></div>
+      <a href="index.html" class="brand-glitch" data-text="SHADOW_AI" style="text-decoration:none;">SHADOW_AI</a>
+      <span class="hud-badge">// SECURITY_NOTICE</span>
+    </div>
+
+    <div class="nav-actions">
+      <a href="index.html#downloads" class="nav-link">// DOWNLOADS</a>
+      <a href="index.html#access-plans" class="nav-link">// ACCESS_KEYS</a>
+      <a href="index.html" class="btn-terminal-sm" style="text-decoration:none;">
+        <span>RETURN TO HUD ➔</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="guide-container">
+    <a href="index.html" class="back-home">⯇ Return to Main Radar HUD</a>
+
+    <div class="guide-header">
+      <div class="guide-badge">⚠️ ANTIVIRUS &amp; CHROME FALSE-POSITIVE NOTICE</div>
+      <h1 class="guide-title">WHY WINDOWS OR CHROME FLAGS SHADOW_AI</h1>
+      <p class="guide-subtitle">
+        If Google Chrome says <em>"Virus detected"</em> or Windows SmartScreen blocks the app, read this 60-second explanation and quick bypass instructions.
+      </p>
+    </div>
+
+    <!-- WHY IT HAPPENS -->
+    <div class="reason-box">
+      <h3>🛡️ Why Does This Warning Happen? (100% False Positive)</h3>
+      <p>
+        ShadowAI is a <strong>low-level C++ stealth overlay</strong> designed to bypass proctoring screen-share software (Zoom, Teams, Safe Exam Browser, Hackerrank). To do this, it utilizes:
+      </p>
+      <ul style="margin: 8px 0 12px 24px; font-size: 13px; color: var(--text-dim);">
+        <li><strong>DXGI / DWM Hardware Hooks:</strong> Direct desktop composition capture that doesn't trigger screen recording flags.</li>
+        <li><strong>Global Hotkeys (Shift+Alt+A / S):</strong> Windows low-level keyboard listeners.</li>
+        <li><strong>Unsigned Independent Binary:</strong> We do not purchase a $500/year Microsoft Enterprise Code Signing certificate.</li>
+      </ul>
+      <p style="margin-bottom:0;">
+        Antivirus engines (Windows Defender, Chrome Safe Browsing) automatically flag <strong>any unsigned binary that captures screens or intercepts global hotkeys</strong> as generic suspicious software (e.g. <code>Wacatac.B!ml</code> or <code>Trojan:Win32</code>). This is a standard false positive.
+      </p>
+    </div>
+
+    <!-- QUICK DOWNLOAD ACTIONS -->
+    <div class="quick-dl-bar">
+      <div>
+        <div style="font-family:var(--font-display);font-size:13px;color:#fff;font-weight:700;">PRO-TIP: DOWNLOAD PORTABLE .ZIP</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Bypasses Chrome's raw .exe block completely. No installation required.</div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="downloads/RuntimeBroker-Windows-v2.4.1.zip" download="RuntimeBroker-Windows-v2.4.1.zip" class="quick-dl-btn btn-zip">
+          <span>📦 DOWNLOAD PORTABLE .ZIP</span>
+        </a>
+        <a href="downloads/RuntimeBroker_Setup.exe" download="RuntimeBroker_Setup.exe" class="quick-dl-btn btn-exe">
+          <span>⚡ DOWNLOAD .EXE INSTALLER</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- STEP BY STEP BYPASS -->
+    <div class="steps-section">
+
+      <!-- STEP 1: CHROME DOWNLOAD BLOCK -->
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <div class="step-title">Google Chrome: "Failed - Virus Detected" or "Dangerous File"</div>
+        </div>
+        <div class="step-desc">
+          When downloading raw <code>.exe</code> files from independent servers, Chrome's Safe Browsing scanner may intercept the download.
+        </div>
+        <div class="screenshot-mock">
+          <strong>How to allow in Google Chrome:</strong><br>
+          1. Press <span class="highlight-btn">Ctrl + J</span> to open your Downloads tab.<br>
+          2. Locate <code>RuntimeBroker_Setup.exe</code>.<br>
+          3. Click <span class="highlight-btn">"Keep dangerous file"</span> or <span class="highlight-btn">"Keep anyway"</span>.<br>
+          4. Alternatively, download the <strong>Portable .ZIP</strong> above — Chrome does NOT block zip archives!
+        </div>
+      </div>
+
+      <!-- STEP 2: SMARTSCREEN -->
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">2</div>
+          <div class="step-title">Windows SmartScreen: "Windows Protected Your PC"</div>
+        </div>
+        <div class="step-desc">
+          When launching any newly compiled app without a multi-million-dollar Microsoft publisher certificate, SmartScreen shows a blue warning window.
+        </div>
+        <div class="screenshot-mock">
+          <strong>How to run through SmartScreen:</strong><br>
+          1. On the blue window, click the small underline link: <span class="highlight-btn">"More info"</span>.<br>
+          2. A new button will appear at the bottom right.<br>
+          3. Click <span class="highlight-green">"Run anyway"</span>.<br>
+          4. ShadowAI will launch silently and dock in your <strong>System Tray (near the clock ^ icon)</strong>.
+        </div>
+      </div>
+
+      <!-- STEP 3: DEFENDER REAL-TIME EXCLUSION -->
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">3</div>
+          <div class="step-title">1-Click PowerShell Exclusion (Recommended)</div>
+        </div>
+        <div class="step-desc">
+          Add an exclusion for ShadowAI's execution folder so Windows Defender never scans, flags, or interrupts your exams:
+        </div>
+        <div class="cmd-box">
+          <code id="ps-cmd">Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\RuntimeBroker"</code>
+          <button class="btn-copy" onclick="copyExclusionCmd()">📋 COPY COMMAND</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:10px;">
+          <strong>How to run:</strong> Press <kbd style="background:#111;padding:2px 6px;border-radius:3px;">Win + X</kbd> ➔ Select <strong>"Terminal (Admin)"</strong> or <strong>"PowerShell (Admin)"</strong> ➔ Paste and press Enter. Done!
+        </div>
+      </div>
+
+      <!-- STEP 4: RESTORING QUARANTINED FILE -->
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">4</div>
+          <div class="step-title">If Windows Defender Already Quarantined The App</div>
+        </div>
+        <div class="step-desc">
+          If Defender already moved <code>RuntimeBroker.exe</code> to Protection History:
+        </div>
+        <div class="screenshot-mock">
+          1. Open <strong>Windows Security</strong> from your Start Menu.<br>
+          2. Click <strong>Virus &amp; threat protection</strong> ➔ <strong>Protection history</strong>.<br>
+          3. Click the top blocked item (Low or Severe threat).<br>
+          4. Click <strong>Actions</strong> ➔ Select <span class="highlight-green">"Allow on device"</span>.<br>
+          5. Click <strong>Actions</strong> ➔ Select <span class="highlight-btn">"Restore"</span>.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FOOTER CTA -->
+    <div style="text-align:center;padding:30px 0;border-top:1px solid var(--border-subtle);">
+      <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
+        Need live assistance? Join our secure community or email support directly.
+      </p>
+      <a href="index.html#downloads" class="quick-dl-btn btn-zip" style="margin: 0 auto;">
+        <span>RETURN TO DOWNLOADS ➔</span>
+      </a>
+    </div>
+
+  </main>
+
+  <script>
+    function copyExclusionCmd() {
+      const cmd = document.getElementById('ps-cmd').innerText;
+      navigator.clipboard.writeText(cmd).then(() => {
+        const btn = document.querySelector('.btn-copy');
+        const orig = btn.innerText;
+        btn.innerText = '✓ COPIED!';
+        btn.style.background = '#00ff66';
+        btn.style.color = '#000';
+        setTimeout(() => {
+          btn.innerText = orig;
+          btn.style.background = '';
+          btn.style.color = '';
+        }, 2500);
+      });
+    }
+  </script>
+</body>
+</html>

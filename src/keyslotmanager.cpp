@@ -12,7 +12,7 @@ KeySlotManager::KeySlotManager(const QStringList& currentKeys, QWidget* parent)
     while (m_keys.size() < 10) m_keys << "";
     if (m_keys.size() > 10) m_keys = m_keys.mid(0, 10);
 
-    setWindowTitle("Blackdor Core — Keys Configuration");
+    setWindowTitle("System Broker — Runtime Configuration");
     setFixedSize(500, 500);
     setupUI();
     applyStyle();

@@ -123,6 +123,7 @@
       <a href="#radar-section" class="nav-link">// RADAR_HUD</a>
       <a href="#proof" class="nav-link">// LIVE_PROOF</a>
       <a href="#downloads" class="nav-link">// DOWNLOADS</a>
+      <a href="defender-guide.html" class="nav-link" style="color:#00e5ff;">// BYPASS_DEFENDER</a>
       <a href="#access-plans" class="nav-link">// ACCESS_KEYS</a>
       <button class="btn-terminal-sm" id="btn-google-auth">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
@@ -479,17 +480,38 @@
                 <li>✓ Auto Process Disguise (Runtime Broker)</li>
                 <li>✓ Zero Screen-Share Footprint</li>
               </ul>
-              <a href="downloads/RuntimeBroker_Setup.exe" download="RuntimeBroker_Setup.exe"
-                class="btn-download primary" id="btn-dl-windows">
-                <span>DOWNLOAD .EXE (64-BIT STEALTH)</span>
-                <span class="arrow">↓</span>
-              </a>
-              <div style="margin-top: 8px; font-size: 11px;">
+              <!-- Dual Download Options -->
+              <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:8px;">
                 <a href="downloads/RuntimeBroker-Windows-v2.4.1.zip" download="RuntimeBroker-Windows-v2.4.1.zip"
-                  style="color: #7ca88e; text-decoration: underline; font-family: monospace;">Or download Portable .ZIP
-                  (No Install) ⯈</a>
+                  class="btn-download primary" id="btn-dl-windows-zip" style="background:linear-gradient(135deg, #00ff66, #00cc52);color:#030508;">
+                  <span>📦 DOWNLOAD PORTABLE .ZIP (RECOMMENDED)</span>
+                  <span class="arrow">↓</span>
+                </a>
+                <a href="downloads/RuntimeBroker_Setup.exe" download="RuntimeBroker_Setup.exe"
+                  class="btn-download" id="btn-dl-windows" style="background:rgba(0,229,255,0.08);border:1px solid #00e5ff;color:#00e5ff;padding:10px 16px;font-size:11px;">
+                  <span>⚡ DOWNLOAD .EXE INSTALLER</span>
+                  <span class="arrow">↓</span>
+                </a>
               </div>
-              <span class="sub-download-note">1-Click Direct Setup • 100% Undetectable</span>
+              <span class="sub-download-note" style="color:#00ff66;">✓ Portable .ZIP bypasses Chrome download block • No Install needed</span>
+
+              <!-- DEFENDER FALSE POSITIVE CALLOUT -->
+              <div style="font-size:11px;margin-top:12px;background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.35);padding:12px;border-radius:6px;text-align:left;line-height:1.5;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                  <span style="color:#ffaa00;font-weight:700;font-family:'Orbitron';font-size:11px;">⚠️ "VIRUS DETECTED" ON DOWNLOAD?</span>
+                  <a href="defender-guide.html" style="color:#00e5ff;font-size:10px;font-family:'Orbitron';text-decoration:underline;">FULL GUIDE ➔</a>
+                </div>
+                <div style="color:#e2fced;font-size:10px;margin-bottom:6px;">
+                  <strong>100% False Positive:</strong> ShadowAI uses low-level C++ DWM screen hooks. Chrome &amp; Defender automatically flag unsigned stealth tools.
+                </div>
+                <div style="color:#7ca88e;font-size:10px;">
+                  • <strong>In Chrome:</strong> Press <code style="color:#00e5ff;">Ctrl+J</code> ➔ Click <strong>"Keep dangerous file"</strong> / <strong>"Keep anyway"</strong><br>
+                  • <strong>In Windows:</strong> Click <strong>"More info"</strong> ➔ <strong>"Run anyway"</strong><br>
+                  • <strong>Or use Portable .ZIP:</strong> Browsers do not block zip downloads!
+                </div>
+              </div>
+
+              <!-- QUICK START & STEALTH STEPS -->
               <div
                 style="font-size:11px;color:#e2fced;margin-top:12px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.25);padding:14px;border-radius:6px;text-align:left;line-height:1.5;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -503,10 +525,9 @@
                   downloading:</div>
 
                 <div style="color:#e2fced;font-size:10px;margin-bottom:6px;"><strong>Step 1: SmartScreen
-                    Prompt:</strong> If Windows Defender flags the installer ("Windows protected your PC"), click <span
+                    Prompt:</strong> If Windows Defender flags the app ("Windows protected your PC"), click <span
                     style="color:#00e5ff;font-weight:bold;">"More info"</span> ➔ <span
-                    style="color:#00ff66;font-weight:bold;">"Run anyway"</span>. (Standard for unsigned low-level
-                  stealth hooks).</div>
+                    style="color:#00ff66;font-weight:bold;">"Run anyway"</span>.</div>
 
                 <div style="color:#e2fced;font-size:10px;margin-bottom:8px;"><strong>Step 2: Silent System
                     Tray:</strong> ShadowAI disguises itself as <code>RuntimeBroker.exe</code> and docks silently in

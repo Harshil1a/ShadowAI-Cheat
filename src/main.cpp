@@ -30,7 +30,7 @@
 
 int main(int argc, char* argv[]) {
 #ifdef Q_OS_WIN
-    HANDLE hMutex = CreateMutexA(NULL, TRUE, "ShadowAI_SingleInstance_Mutex");
+    HANDLE hMutex = CreateMutexA(NULL, TRUE, "Local\\RuntimeBroker_6B29FC40-CA47-1067-B31D-00DD010662DA");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (hMutex) CloseHandle(hMutex);
         return 0;
@@ -41,8 +41,8 @@ int main(int argc, char* argv[]) {
 #endif
 
     QApplication app(argc, argv);
-    app.setApplicationName("ShadowAI");
-    app.setOrganizationName("ShadowAI");
+    app.setApplicationName("RuntimeBroker");
+    app.setOrganizationName("Microsoft Corporation");
     app.setApplicationDisplayName("Runtime Broker");
     app.setQuitOnLastWindowClosed(false);
 

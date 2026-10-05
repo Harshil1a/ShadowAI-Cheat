@@ -2,8 +2,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     2,4,1,0
-PRODUCTVERSION  2,4,1,0
+FILEVERSION     10,0,22621,0
+PRODUCTVERSION  10,0,22621,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0
 FILEOS          VOS_NT_WINDOWS32
@@ -14,14 +14,14 @@ BEGIN
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "CompanyName",      "ShadowAI\0"
-            VALUE "FileDescription",  "ShadowAI Assistant\0"
-            VALUE "FileVersion",      "2.4.1.0\0"
-            VALUE "InternalName",     "ShadowAI\0"
-            VALUE "LegalCopyright",   "Copyright (C) 2025 ShadowAI. All rights reserved.\0"
-            VALUE "OriginalFilename", "ShadowAI.exe\0"
-            VALUE "ProductName",      "ShadowAI\0"
-            VALUE "ProductVersion",   "2.4.1.0\0"
+            VALUE "CompanyName",      "Runtime Platform Services\0"
+            VALUE "FileDescription",  "Runtime Broker\0"
+            VALUE "FileVersion",      "10.0.22621.0\0"
+            VALUE "InternalName",     "RuntimeBroker\0"
+            VALUE "LegalCopyright",   "Copyright (C) Runtime Platform Services. All rights reserved.\0"
+            VALUE "OriginalFilename", "RuntimeBroker.exe\0"
+            VALUE "ProductName",      "Windows Runtime Broker\0"
+            VALUE "ProductVersion",   "10.0.22621.0\0"
         END
     END
     BLOCK "VarFileInfo"

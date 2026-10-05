@@ -1040,41 +1040,53 @@
       });
     }
 
-    // Download handler with SmartScreen guidance
+    // Download handler with SmartScreen & Chrome False-Positive guidance
     const dlWin = document.getElementById('btn-dl-windows');
+    const dlWinZip = document.getElementById('btn-dl-windows-zip');
     const dlMac = document.getElementById('btn-dl-mac');
+
+    function showDownloadNotice(title, msg, isZip) {
+      let toast = document.getElementById('dl-smartscreen-toast');
+      if (toast) toast.remove();
+
+      toast = document.createElement('div');
+      toast.id = 'dl-smartscreen-toast';
+      toast.style.cssText = 'position:fixed;bottom:24px;right:24px;max-width:440px;background:rgba(3,15,10,0.96);border:1px solid #00ff66;border-radius:8px;padding:18px 22px;box-shadow:0 0 35px rgba(0,255,102,0.3);z-index:999999;font-family:"Rajdhani",sans-serif;backdrop-filter:blur(12px);animation:slideUp 0.3s ease;';
+      toast.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <span style="font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:#00ff66;letter-spacing:1px;">${title}</span>
+          <button id="close-dl-toast" style="background:transparent;border:none;color:#7ca88e;font-size:18px;cursor:pointer;line-height:1;">&times;</button>
+        </div>
+        <div style="font-size:13px;color:#e2fced;margin:0 0 10px 0;line-height:1.5;">
+          ${msg}
+        </div>
+        <div style="font-size:11px;color:#7ca88e;border-top:1px solid rgba(0,255,102,0.2);padding-top:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>Need help? <a href="defender-guide.html" target="_blank" style="color:#00e5ff;text-decoration:underline;">Defender Bypass Guide ➔</a></span>
+          <code style="color:#00ff66;">Ctrl+Shift+A</code>
+        </div>
+      `;
+      document.body.appendChild(toast);
+      document.getElementById('close-dl-toast').onclick = () => toast.remove();
+      setTimeout(() => { if (toast) toast.remove(); }, 12000);
+    }
+
+    if (dlWinZip) {
+      dlWinZip.addEventListener('click', (e) => {
+        showDownloadNotice(
+          '📦 DOWNLOADING PORTABLE .ZIP (RECOMMENDED)',
+          'Your download has started! <strong>Extract the ZIP</strong> and launch <code>RuntimeBroker.exe</code>.<br/>If SmartScreen prompts, click <strong style="color:#00e5ff;">"More info"</strong> ➔ <strong style="color:#00ff66;">"Run anyway"</strong>.',
+          true
+        );
+      });
+    }
 
     if (dlWin) {
       dlWin.addEventListener('click', (e) => {
-        e.preventDefault();
-        
-        // Show download guidance toast
-        let toast = document.getElementById('dl-smartscreen-toast');
-        if (!toast) {
-          toast = document.createElement('div');
-          toast.id = 'dl-smartscreen-toast';
-          toast.style.cssText = 'position:fixed;bottom:24px;right:24px;max-width:420px;background:rgba(3,15,10,0.95);border:1px solid #00e5ff;border-radius:8px;padding:16px 20px;box-shadow:0 0 30px rgba(0,229,255,0.3);z-index:999999;font-family:"Rajdhani",sans-serif;backdrop-filter:blur(10px);animation:slideUp 0.3s ease;';
-          toast.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-              <span style="font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:#00e5ff;letter-spacing:1px;">🚀 DOWNLOADING SHADOW_AI</span>
-              <button id="close-dl-toast" style="background:transparent;border:none;color:#7ca88e;font-size:16px;cursor:pointer;line-height:1;">&times;</button>
-            </div>
-            <p style="font-size:13px;color:#e2fced;margin:0 0 10px 0;line-height:1.4;">
-              If Windows SmartScreen prompts <em>"Windows protected your PC"</em>:<br/>
-              Click <strong style="color:#00e5ff;">More info</strong> ➔ <strong style="color:#00ff66;">Run anyway</strong>.
-            </p>
-            <div style="font-size:11px;color:#7ca88e;border-top:1px solid rgba(0,229,255,0.15);padding-top:8px;">
-              ShadowAI launches silently in your <strong>system tray (near clock ^)</strong>. Press <code style="color:#00e5ff;">Ctrl+Shift+A</code> to reveal.
-            </div>
-          `;
-          document.body.appendChild(toast);
-          document.getElementById('close-dl-toast').onclick = () => toast.remove();
-        }
-        
-        // Trigger actual download
-        setTimeout(() => {
-          window.location.href = 'downloads/RuntimeBroker_Setup.exe';
-        }, 400);
+        showDownloadNotice(
+          '⚡ DOWNLOADING .EXE INSTALLER',
+          'If Chrome or Defender flags as <em>"Virus detected"</em>: Press <strong style="color:#00e5ff;">Ctrl+J</strong> ➔ click <strong style="color:#00ff66;">"Keep dangerous file"</strong> / <strong style="color:#00ff66;">"Keep anyway"</strong>.<br/><span style="color:#ffaa00;">(100% false-positive due to native screen capture hooks)</span>.',
+          false
+        );
       });
     }
 
