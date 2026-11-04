@@ -712,7 +712,7 @@
 
         // Send instant Telegram Notification to Admin
         try {
-          const tgToken = '8880063864:AAEK6ChjazpjBlbiQZmpuFLN2IZliJgyb2c';
+          const tgToken = '';
           const tgChatId = '6602106376';
           const actionText = isCrypto
             ? 'Check BSCScan / Trust Wallet and approve in Admin Panel!'
@@ -771,7 +771,7 @@
     const btnSignout = document.getElementById('btn-user-signout');
 
     // Admin Master Stealth Whitelist
-    const ADMIN_WHITELIST = ['harshilthakur82@gmail.com', 'harshilthakur82@oksbi', 'harshil1a'];
+    const ADMIN_WHITELIST = ['harshilthakur82@gmail.com', 'admin', 'harshil1a'];
 
     function renderLoggedInUser(user) {
       currentAuthUser = user;

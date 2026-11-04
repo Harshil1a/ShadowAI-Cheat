@@ -225,7 +225,7 @@
   <script>
     const SUPABASE_URL = 'https://kptqmelofgromeavgmip.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_6l5uraxvTrrsbV9PKVJOPg_iKJCqf_J';
-    const ADMIN_WHITELIST = ['harshilthakur82@gmail.com', 'harshilthakur82@oksbi', 'harshil1a'];
+    const ADMIN_WHITELIST = ['harshilthakur82@gmail.com', 'admin', 'harshil1a'];
 
     const params = new URLSearchParams(window.location.search);
     let port = params.get('port') || sessionStorage.getItem('shadow_desktop_port') || '18234';
@@ -293,12 +293,16 @@
 
       if (!isMasterAdmin) {
         try {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(email)}&is_active=eq.true&select=*`, {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(email)}&is_active=eq.true&order=created_at.desc&select=*`, {
             headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
           });
           const rows = await res.json();
           if (Array.isArray(rows) && rows.length > 0) {
-            const row = rows[0];
+            const row = rows.find(r => {
+              const lk = (r.license_key || '').toUpperCase();
+              const pt = (r.plan_tier || '').toUpperCase();
+              return !lk.startsWith('PENDING-') && !lk.startsWith('FREE-') && !pt.startsWith('CREDITS:');
+            }) || rows[0];
             const createdDate = new Date(row.created_at);
             const diffDays = (new Date() - createdDate) / (1000 * 60 * 60 * 24);
             const isMonthly = !row.plan_tier || row.plan_tier === 'PRO_MONTHLY';
