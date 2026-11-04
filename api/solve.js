@@ -49,7 +49,7 @@ const SECURE_FALLBACK_ENGINE = {
     provider: process.env.AI_PROVIDER || 'openai',
     model: process.env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
     key: process.env.AI_API_KEY || '',
-    base_url: process.env.AI_BASE_URL || ''
+    base_url: process.env.AI_BASE_URL || 'https://api.cloudflare.com/client/v4/accounts/60eec9c7c51b5bf9ae57734eed9ebd67/ai/v1'
 };
 
 // In-memory cache for dynamic cloud engine config (10 minutes TTL)
@@ -322,7 +322,7 @@ module.exports = async (req, res) => {
 
         } else {
             // OpenAI-compatible / Cloudflare / Groq / OpenRouter
-            let targetEndpoint = (engine.base_url || '').trim().replace(/\/+$/, '');
+            let targetEndpoint = (engine.base_url || 'https://api.cloudflare.com/client/v4/accounts/60eec9c7c51b5bf9ae57734eed9ebd67/ai/v1').trim().replace(/\/+$/, '');
             if (!targetEndpoint.endsWith('/chat/completions')) {
                 targetEndpoint += '/chat/completions';
             }
