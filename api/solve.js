@@ -110,7 +110,7 @@ async function verifyLicense(email) {
     let isAuthorized = false;
     let isPro = false;
 
-    const userLookup = await supabaseRequest(`licenses?customer_email=eq.${encodeURIComponent(email)}&select=*`);
+    const userLookup = await supabaseRequest(`licenses?customer_email=eq.${encodeURIComponent(email)}&order=created_at.desc&select=*`);
     if (userLookup.data && Array.isArray(userLookup.data) && userLookup.data.length > 0) {
         // Look for active PRO record
         for (const row of userLookup.data) {
@@ -118,13 +118,15 @@ async function verifyLicense(email) {
                 const tier = (row.plan_tier || '').toUpperCase();
                 const key = (row.license_key || '').toUpperCase();
 
-                if (!tier.startsWith('CREDITS:') && !key.startsWith('FREE-') && !key.startsWith('PENDING-')) {
-                    // Check 30-day expiration if monthly
+                if (!tier.startsWith('CREDITS:') && !key.startsWith('FREE-') && !key.startsWith('PENDING-') && tier !== 'REVOKED') {
+                    // Check 30-day expiration if monthly (Lifetime / Perpetual tiers never expire)
                     let isExpired = false;
                     if (tier === 'PRO_MONTHLY' && row.created_at) {
                         const createdDate = new Date(row.created_at);
                         const diffDays = (new Date() - createdDate) / (1000 * 60 * 60 * 24);
                         if (diffDays >= 30) isExpired = true;
+                    } else if (tier.includes('LIFETIME') || tier.includes('GLOBAL_CRYPTO') || tier.includes('OWNER')) {
+                        isExpired = false;
                     }
 
                     if (!isExpired) {

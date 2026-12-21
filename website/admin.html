@@ -1288,82 +1288,80 @@
     });
 
     // Global Direct Pro Grant & Revoke Functions
-    window.grantProDirect = async function(email, id) {
+    window.grantProDirect = async function(email, id, planTier = 'PRO_MONTHLY') {
       if (!email && !id) {
-        alert('Please specify a User ID or Email to grant Pro.');
+        alert('Please specify a User ID, HWID, or Email to grant Pro.');
         return;
       }
       const targetLabel = email || id;
-      if (!confirm(`⚡ GRANT PRO ACCESS to [${targetLabel}]?\nThis will immediately activate Pro for their Google account and device.`)) return;
+      const tierLabel = planTier === 'PRO_LIFETIME' ? 'LIFETIME (Permanent)' : '30-DAY MONTHLY';
+      if (!confirm(`⚡ GRANT PRO ACCESS (${tierLabel}) to [${targetLabel}]?\nThis will clean up any expired/conflicting keys and immediately activate Pro for their account.`)) return;
 
       const randHex = () => Math.floor((1 + Math.random()) * 0x10000).toString(16).substring(1).toUpperCase();
-      const generatedProKey = `SHADOW-PRO-${randHex()}-${randHex()}`;
+      const generatedProKey = planTier === 'PRO_LIFETIME' ? `SHADOW-LIFE-${randHex()}-${randHex()}` : `SHADOW-PRO-${randHex()}-${randHex()}`;
+      const nowIso = new Date().toISOString();
 
       try {
-        let granted = false;
+        let cleanEmail = (email && email.includes('@')) ? email.toLowerCase().trim() : null;
 
-        // 1. If an ID is provided, update that license record directly
-        if (id && !id.startsWith('local-')) {
+        // 1. If no email passed, try resolving email from license row id or bound_hwid
+        if (!cleanEmail && id && !id.startsWith('local-')) {
           try {
-            await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${id}`, {
-              method: 'PATCH',
-              headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': `Bearer ${SUPABASE_KEY}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                is_active: true,
-                license_key: generatedProKey,
-                plan_tier: 'PRO_MONTHLY',
-                bound_hwid: null // Reset device lock so customer binds on next login without error!
-              })
+            const checkLic = await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${encodeURIComponent(id)}&select=customer_email`, {
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
             });
-            granted = true;
+            const licData = await checkLic.json();
+            if (Array.isArray(licData) && licData.length > 0 && licData[0].customer_email && licData[0].customer_email.includes('@')) {
+              cleanEmail = licData[0].customer_email.toLowerCase().trim();
+            }
           } catch(e) {}
         }
 
-        // 2. If email is provided, ensure active license exists for this email
-        if (email && email.includes('@')) {
-          const cleanEmail = email.toLowerCase().trim();
-          const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(cleanEmail)}&select=id`, {
-            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-          });
-          const existing = await checkRes.json();
-          if (Array.isArray(existing) && existing.length > 0) {
+        // 2. Cleanly PURGE any existing duplicate or expired license rows for this user
+        // This permanently fixes the "turned on and off" desync glitch caused by lingering expired rows!
+        if (cleanEmail) {
+          try {
             await fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(cleanEmail)}`, {
-              method: 'PATCH',
-              headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': `Bearer ${SUPABASE_KEY}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                is_active: true,
-                plan_tier: 'PRO_MONTHLY',
-                bound_hwid: null // Reset lock so new device binds smoothly!
-              })
+              method: 'DELETE',
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
             });
-          } else {
-            await fetch(`${SUPABASE_URL}/rest/v1/licenses`, {
-              method: 'POST',
-              headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': `Bearer ${SUPABASE_KEY}`,
-                'Content-Type': 'application/json',
-                'Prefer': 'return=minimal'
-              },
-              body: JSON.stringify({
-                license_key: generatedProKey,
-                customer_email: cleanEmail,
-                plan_tier: 'PRO_MONTHLY',
-                is_active: true,
-                bound_hwid: null
-              })
+          } catch(e) {}
+        }
+        if (id && (!cleanEmail || id !== cleanEmail) && !id.startsWith('local-')) {
+          try {
+            await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
             });
-          }
+          } catch(e) {}
+        }
 
-          // Also attempt to update profiles table if configured
+        // 3. Insert the fresh, single, pristine active license row
+        const postRes = await fetch(`${SUPABASE_URL}/rest/v1/licenses`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            license_key: generatedProKey,
+            customer_email: cleanEmail || targetLabel,
+            plan_tier: planTier,
+            is_active: true,
+            created_at: nowIso,
+            last_used_at: nowIso,
+            bound_hwid: null // Reset lock so user device binds instantly
+          })
+        });
+
+        if (!postRes.ok) {
+          throw new Error(`Database insert failed: HTTP ${postRes.status}`);
+        }
+
+        // 4. Update profiles table if user registered via Google SSO
+        if (cleanEmail) {
           try {
             await fetch(`${SUPABASE_URL}/rest/v1/profiles?email=eq.${encodeURIComponent(cleanEmail)}`, {
               method: 'PATCH',
@@ -1375,10 +1373,9 @@
               body: JSON.stringify({ is_pro: true })
             });
           } catch(e) {}
-          granted = true;
         }
 
-        alert(`🎉 PRO GRANTED SUCCESSFULLY!\nUser: ${targetLabel}\nAccount status is now PRO ACTIVE ✓.\nBoth desktop app and website are unlocked!`);
+        alert(`🎉 PRO GRANTED SUCCESSFULLY!\nUser: ${targetLabel}\nPlan: ${tierLabel}\nAssigned Key: ${generatedProKey}\nStatus: PRO ACTIVE ✓\nDesktop app and website are unlocked!`);
         await loadLicenses();
       } catch(e) {
         alert('Grant failed: ' + e.message);
@@ -1390,39 +1387,48 @@
       if (!confirm(`⚠️ REVOKE PRO: Deactivate Pro subscription for [${targetLabel}]?`)) return;
 
       try {
-        if (id && !id.startsWith('local-')) {
-          await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${id}`, {
-            method: 'PATCH',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': `Bearer ${SUPABASE_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ is_active: false })
-          });
+        let cleanEmail = (email && email.includes('@')) ? email.toLowerCase().trim() : null;
+        if (!cleanEmail && id && !id.startsWith('local-')) {
+          try {
+            const checkLic = await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${encodeURIComponent(id)}&select=customer_email`, {
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+            });
+            const licData = await checkLic.json();
+            if (Array.isArray(licData) && licData.length > 0 && licData[0].customer_email && licData[0].customer_email.includes('@')) {
+              cleanEmail = licData[0].customer_email.toLowerCase().trim();
+            }
+          } catch(e) {}
         }
-        if (email && email.includes('@')) {
-          const cleanEmail = email.toLowerCase().trim();
+
+        if (cleanEmail) {
+          // Delete old records and insert revoked record
           await fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(cleanEmail)}`, {
-            method: 'PATCH',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': `Bearer ${SUPABASE_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ is_active: false })
+            method: 'DELETE',
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+          });
+          await fetch(`${SUPABASE_URL}/rest/v1/licenses`, {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              license_key: `REVOKED-${Date.now()}`,
+              customer_email: cleanEmail,
+              plan_tier: 'REVOKED',
+              is_active: false,
+              created_at: new Date().toISOString()
+            })
           });
           try {
             await fetch(`${SUPABASE_URL}/rest/v1/profiles?email=eq.${encodeURIComponent(cleanEmail)}`, {
               method: 'PATCH',
-              headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': `Bearer ${SUPABASE_KEY}`,
-                'Content-Type': 'application/json'
-              },
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({ is_pro: false })
             });
           } catch(e) {}
+        } else if (id && !id.startsWith('local-')) {
+          await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+          });
         }
         alert(`✓ PRO REVOKED for ${targetLabel}.`);
         await loadLicenses();
@@ -1486,15 +1492,6 @@
     }
 
     window.approveOrder = async function(id, email) {
-      if (id && !id.startsWith('local-')) {
-        try {
-          await fetch(`${SUPABASE_URL}/rest/v1/licenses?id=eq.${id}`, {
-            method: 'PATCH',
-            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ bound_hwid: null, is_active: true, plan_tier: 'PRO_MONTHLY' })
-          });
-        } catch(e) {}
-      }
       await window.grantProDirect(email, id);
     };
 
@@ -1705,7 +1702,26 @@
                                (lic.plan_tier && lic.plan_tier.startsWith('CREDITS:')) ||
                                cleanEmail.endsWith('@free.shadowai');
           const isPending = !isFreeCredits && (!lic.is_active || (lic.license_key && lic.license_key.startsWith('PENDING-')));
-          const isLicPro = !isFreeCredits && !isPending && !!lic.is_active;
+
+          // Expiration calculation
+          const tier = (lic.plan_tier || '').toUpperCase();
+          const isMonthly = !tier || tier === 'PRO_MONTHLY';
+          const isLifetime = tier.includes('LIFETIME') || tier.includes('GLOBAL_CRYPTO') || tier.includes('OWNER');
+          let isExpired = false;
+          let daysLeft = isLifetime ? 9999 : 0;
+          if (lic.created_at) {
+            const createdDate = new Date(lic.created_at);
+            const diffDays = Math.max(0, (new Date() - createdDate) / (1000 * 60 * 60 * 24));
+            if (isMonthly) {
+              if (diffDays >= 30) {
+                isExpired = true;
+                daysLeft = 0;
+              } else {
+                daysLeft = Math.max(0, Math.ceil(30 - diffDays));
+              }
+            }
+          }
+          const isLicPro = !isFreeCredits && !isPending && !!lic.is_active && !isExpired;
 
           let creditsCount = 0;
           if (isFreeCredits && lic.plan_tier && lic.plan_tier.includes('CREDITS:')) {
@@ -1715,18 +1731,28 @@
           const existing = unifiedUsersMap.get(cleanEmail);
 
           if (existing) {
-            existing.is_pro = existing.is_pro || isLicPro;
+            if (isLicPro) {
+              existing.is_pro = true;
+              existing.is_expired = false;
+              existing.plan_tier = lic.plan_tier || 'PRO_MONTHLY';
+              existing.days_left = Math.max(existing.days_left || 0, daysLeft);
+              existing.license_key = lic.license_key;
+              existing.id = lic.id;
+            } else if (!existing.is_pro && isExpired) {
+              existing.is_expired = true;
+            }
             existing.is_pending = isPending;
             existing.is_free_credits = existing.is_free_credits || isFreeCredits;
             if (creditsCount > (existing.credits || 0)) existing.credits = creditsCount;
-            existing.id = existing.id || lic.id;
             existing.bound_hwid = lic.bound_hwid || existing.bound_hwid;
-            existing.license_key = lic.license_key || existing.license_key;
           } else {
             unifiedUsersMap.set(cleanEmail, {
               id: lic.id,
               email: cleanEmail,
               is_pro: isLicPro,
+              is_expired: isExpired && !isLicPro,
+              days_left: daysLeft,
+              plan_tier: lic.plan_tier || (isLicPro ? 'PRO_MONTHLY' : ''),
               is_pending: isPending,
               is_free_credits: isFreeCredits,
               credits: creditsCount,
@@ -1779,7 +1805,10 @@
             
             let statusBadge = '<span class="badge-status" style="background:rgba(255,255,255,0.06);color:#7ca88e;">COMMUNITY FREE</span>';
             if (u.is_pro) {
-              statusBadge = '<span class="badge-status badge-active">PRO ACTIVE ✓</span>';
+              const tierName = (u.plan_tier && u.plan_tier.includes('LIFETIME')) ? 'LIFETIME' : (u.days_left ? `${u.days_left}d left` : 'ACTIVE');
+              statusBadge = `<span class="badge-status badge-active">PRO ACTIVE (${tierName}) ✓</span>`;
+            } else if (u.is_expired) {
+              statusBadge = '<span class="badge-status" style="background:rgba(255,165,2,0.15);color:#ffa502;border:1px solid #ffa502;">EXPIRED (30d)</span>';
             } else if (u.is_pending) {
               statusBadge = '<span class="badge-status" style="background:rgba(0,229,255,0.15);color:#00e5ff;border:1px solid #00e5ff;">PENDING ⏳</span>';
             } else if (u.is_free_credits) {
@@ -1837,7 +1866,8 @@
                   <div class="action-group">
                     ${u.is_pro 
                       ? `<button class="btn-action-revoke" onclick="revokeUserPro('${cleanEmail}', '${u.id || ''}')">REVOKE</button>`
-                      : `<button class="btn-gen" style="padding:4px 10px;font-size:10px;" onclick="grantProDirect('${cleanEmail}', '${u.id || ''}')">+ GRANT PRO ✓</button>`
+                      : `<button class="btn-gen" style="padding:4px 8px;font-size:10px;" title="Grant or renew 30-day Pro access" onclick="grantProDirect('${cleanEmail}', '${u.id || ''}', 'PRO_MONTHLY')">+ RENEW 30D</button>
+                         <button class="btn-gen" style="padding:4px 8px;font-size:10px;background:linear-gradient(135deg, #a855f7, #6366f1);border-color:#a855f7;" title="Grant perpetual lifetime Pro access" onclick="grantProDirect('${cleanEmail}', '${u.id || ''}', 'PRO_LIFETIME')">⚡ LIFETIME</button>`
                     }
                     ${u.bound_hwid ? `<button class="btn-action-reset" style="padding:4px 6px;" title="Unbind PC HWID lock" onclick="resetHwid('${u.id || ''}', '${cleanEmail}')">UNBIND</button>` : ''}
                     <button class="btn-action-copy" onclick="copyText('${u.id || cleanEmail}', this)">COPY</button>
@@ -1857,10 +1887,11 @@
             const now = new Date();
             const diffDays = Math.max(0, (now - createdDate) / (1000 * 60 * 60 * 24));
             const isMonthly = !item.plan_tier || item.plan_tier === 'PRO_MONTHLY';
+            const isLifetime = item.plan_tier && (item.plan_tier.includes('LIFETIME') || item.plan_tier.includes('GLOBAL_CRYPTO') || item.plan_tier.includes('OWNER'));
             const isExpired = isMonthly && diffDays >= 30;
-            const daysLeft = Math.max(0, Math.ceil(30 - diffDays));
+            const daysLeft = isLifetime ? 'LIFETIME' : Math.max(0, Math.ceil(30 - diffDays)) + 'd left';
 
-            let statusBadge = `<span class="badge-status badge-active">PRO ACTIVE (${daysLeft}d left)</span>`;
+            let statusBadge = `<span class="badge-status badge-active">PRO ACTIVE (${daysLeft})</span>`;
             if (isExpired) {
               statusBadge = '<span class="badge-status" style="background:rgba(255,165,2,0.15);color:#ffa502;border:1px solid #ffa502;">EXPIRED (30d)</span>';
             } else if (!item.is_active) {
@@ -1894,6 +1925,10 @@
                 <td>
                   <div class="action-group">
                     <button class="btn-action-copy" onclick="copyText('${item.license_key}', this)">COPY KEY</button>
+                    ${isExpired ? `
+                      <button class="btn-gen" style="padding:4px 8px;font-size:10px;" onclick="grantProDirect('${cleanEmail}', '${item.id}', 'PRO_MONTHLY')">+ RENEW 30D</button>
+                      <button class="btn-gen" style="padding:4px 8px;font-size:10px;background:linear-gradient(135deg, #a855f7, #6366f1);border-color:#a855f7;" onclick="grantProDirect('${cleanEmail}', '${item.id}', 'PRO_LIFETIME')">⚡ LIFETIME</button>
+                    ` : ''}
                     ${item.bound_hwid ? `<button class="btn-action-reset" title="Unbind PC HWID lock so customer can activate on a new laptop" onclick="resetHwid('${item.id}', '${item.license_key}')">UNBIND</button>` : ''}
                     <button class="btn-action-revoke" onclick="toggleRevoke('${item.id}', false)">REVOKE</button>
                     <button class="btn-action-delete" title="Permanently delete from database" onclick="deleteLicense('${item.id}', '${item.license_key}')">DEL</button>

@@ -710,30 +710,22 @@
           }).catch(e => console.warn('Supabase sync notice:', e));
         } catch (e) {}
 
-        // Send instant Telegram Notification to Admin
+        // Send instant Telegram Notification to Admin via secure backend proxy
         try {
-          const tgToken = '';
-          const tgChatId = '6602106376';
           const actionText = isCrypto
             ? 'Check BSCScan / Trust Wallet and approve in Admin Panel!'
             : 'Copy Gift Card Code, redeem in Amazon Pay app, and approve in Admin Panel!';
-          const tgText = `🔔 *NEW SHADOWAI PAYMENT SUBMITTED!*\n` +
-                         `━━━━━━━━━━━━━━━━━━━━\n` +
-                         `📦 *Order Code:* \`${currentOrderCode}\`\n` +
-                         `💳 *Method:* ${methodLabel}\n` +
-                         `💰 *Amount:* ${amountText}\n` +
-                         `👤 *Customer:* \`${email}\`\n` +
-                         `🧾 *${refLabel}:* \`${utr}\`\n` +
-                         `⏰ *Timestamp:* ${new Date().toLocaleString('en-IN')}\n` +
-                         `━━━━━━━━━━━━━━━━━━━━\n` +
-                         `👉 *Action:* ${actionText}`;
-          fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+          fetch('/api/notify-telegram', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              chat_id: tgChatId,
-              text: tgText,
-              parse_mode: 'Markdown'
+              orderCode: currentOrderCode,
+              methodLabel,
+              amountText,
+              email,
+              refLabel,
+              utr,
+              actionText
             })
           }).catch(e => console.warn('Telegram ping notice:', e));
         } catch (e) {}
@@ -849,34 +841,39 @@
         const existingModalBtn = document.getElementById('harshil-modal-admin-btn');
         if (existingModalBtn) existingModalBtn.remove();
         localStorage.removeItem('shadow_admin_user');
-        // Query Supabase for customer's license by email
-        fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(email)}&order=created_at.desc&limit=1&select=*`, {
+        // Query Supabase for customer's license by email (find active Pro first)
+        fetch(`${SUPABASE_URL}/rest/v1/licenses?customer_email=eq.${encodeURIComponent(email)}&order=created_at.desc&select=*`, {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
         })
         .then(r => r.json())
         .then(rows => {
           if (Array.isArray(rows) && rows.length > 0) {
-            const row = rows[0];
+            // Find active PRO row first
+            let row = rows.find(r => r.is_active && !r.license_key.startsWith('FREE-') && !r.license_key.startsWith('PENDING-') && !(r.plan_tier || '').startsWith('CREDITS:'));
+            if (!row) row = rows[0]; // Fall back to newest row
+
             const planTier = (row.plan_tier || 'PRO_MONTHLY').toUpperCase();
             const isActive = row.is_active;
             const boundHwid = row.bound_hwid || '';
             const createdAt = new Date(row.created_at);
             const daysUsed = Math.floor((new Date() - createdAt) / (1000 * 60 * 60 * 24));
+            const isMonthly = planTier === 'PRO_MONTHLY';
+            const isExpired = isMonthly && daysUsed >= 30;
             const daysLeft = Math.max(0, 30 - daysUsed);
 
-            if (!isActive) {
+            if (!isActive && !planTier.startsWith('COMMUNITY')) {
               if (badgeEl) { badgeEl.innerText = 'REVOKED'; badgeEl.style.color = '#ff4757'; }
               if (tierEl) { tierEl.innerText = 'KEY REVOKED OR SUSPENDED'; tierEl.style.color = '#ff4757'; }
               if (keyInput) keyInput.value = row.license_key;
               if (hwidEl) hwidEl.innerText = 'HARDWARE BINDING: INACTIVE';
-            } else if (planTier === 'PRO_MONTHLY' && daysLeft === 0) {
+            } else if (isExpired) {
               if (badgeEl) { badgeEl.innerText = 'EXPIRED (30d)'; badgeEl.style.color = '#ff9900'; }
               if (tierEl) { tierEl.innerText = 'PRO MONTHLY (EXPIRED - PLEASE RENEW)'; tierEl.style.color = '#ff9900'; }
               if (keyInput) keyInput.value = row.license_key;
               if (hwidEl) hwidEl.innerText = 'HARDWARE BINDING: EXPIRED';
-            } else {
+            } else if (isActive && !planTier.startsWith('COMMUNITY')) {
               // Active Pro!
-              const leftText = planTier === 'PRO_MONTHLY' ? `ACTIVE (${daysLeft}d left)` : 'ACTIVE (LIFETIME)';
+              const leftText = isMonthly ? `ACTIVE (${daysLeft}d left)` : 'ACTIVE (LIFETIME)';
               if (badgeEl) { badgeEl.innerText = leftText; badgeEl.style.color = '#00ff66'; }
               if (tierEl) { tierEl.innerText = `${planTier.replace('_', ' ')} // UNLIMITED AI & VISION`; tierEl.style.color = '#00ff66'; }
               if (keyInput) keyInput.value = row.license_key;
@@ -887,6 +884,12 @@
                   hwidEl.innerHTML = `HARDWARE BINDING: <span style="color:#00e5ff;">🔓 UNBOUND (Locks on first login)</span>`;
                 }
               }
+            } else {
+              // Community / Free
+              if (badgeEl) { badgeEl.innerText = 'FREE TIER'; badgeEl.style.color = '#7ca88e'; }
+              if (tierEl) { tierEl.innerText = 'COMMUNITY TIER // 5 CLOUD RADAR QUERIES/DAY'; tierEl.style.color = '#7ca88e'; }
+              if (keyInput) keyInput.value = 'NO ACTIVE LICENSE — UPGRADE BELOW';
+              if (hwidEl) hwidEl.innerHTML = 'HARDWARE BINDING: <span style="color:#7ca88e;">NONE</span>';
             }
           } else {
             // Free Community user
